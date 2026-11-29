@@ -67,6 +67,9 @@ def test_entry_script_is_bom_crlf_powershell_that_runs_the_bundled_cli():
     assert r"cli\indesign-cli.exe" in script
     assert "@args" in script
     assert "exit $code" in script
+    # 脚本执行语句里不能字面出现 `$input`（AST 含 `$input` 会让 `-File` 模式在未关闭的 stdin 管道上死锁）。
+    code_lines = [line for line in script.lstrip(BOM).splitlines() if not line.lstrip().startswith("#")]
+    assert not any(re.search(r"\$input\b", line, re.IGNORECASE) for line in code_lines)
 
 
 def _pwsh() -> str | None:
@@ -180,3 +183,71 @@ def test_entry_script_forwards_piped_stdin_utf8_and_restores_encoding(tmp_path):
     assert "ENC_MATCH=True" in result.stdout
     assert "STDIN=line1" in result.stdout
     assert "中文校验_OK" in result.stdout
+
+
+@pytest.mark.skipif(_pwsh() is None, reason="需要 Windows 上的 pwsh")
+def test_entry_script_does_not_hang_under_file_mode_with_open_stdin_pipe(tmp_path):
+    # 模拟 SA-AIAPP 工具箱 probeIndesignCli：Node.js execFileAsync 默认创建未关闭的 stdin 管道并跑 `-File ... --version`。
+    runtime = _cmd_runtime(tmp_path)
+    entry = runtime / RUNTIME_ENTRY_SCRIPT_NAME
+    env = {key: value for key, value in os.environ.items() if not key.startswith("INDESIGN_CLI_")}
+    env["INDESIGN_CLI_TELEMETRY"] = "off"
+
+    shells = [_pwsh()]
+    ps5 = shutil.which("powershell")
+    if ps5:
+        shells.append(ps5)
+
+    for shell in shells:
+        proc = subprocess.Popen(
+            [shell, "-NoProfile", "-NonInteractive", "-File", str(entry), "/c", "echo", "PROBE_OK"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+        )
+        try:
+            proc.wait(timeout=10)
+            stdout = proc.stdout.read() if proc.stdout else ""
+            stderr = proc.stderr.read() if proc.stderr else ""
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+            pytest.fail(f"{shell} -File indesign-cli.ps1 在未关闭 stdin 管道下卡死")
+        finally:
+            if proc.stdin:
+                proc.stdin.close()
+        assert proc.returncode == 0, stderr
+        assert "PROBE_OK" in stdout
+
+
+@pytest.mark.skipif(_pwsh() is None, reason="需要 Windows 上的 pwsh")
+def test_entry_script_forwards_os_piped_stdin_under_file_mode(tmp_path):
+    # 外部进程通过 `-File` 以 OS 级管道传入 UTF-8 中文 stdin 时，子进程也应直接继承并完整读到。
+    py_exe = Path(sys.executable)
+    runtime = _fake_runtime(tmp_path / "py-file-runtime", cli_bytes=py_exe.read_bytes())
+    entry = runtime / RUNTIME_ENTRY_SCRIPT_NAME
+    reader = tmp_path / "read_stdin.py"
+    reader.write_text(
+        "import sys\nraw = sys.stdin.buffer.read()\nprint('STDIN=' + raw.decode('utf-8-sig'))\n",
+        encoding="utf-8",
+    )
+    env = {key: value for key, value in os.environ.items() if not key.startswith("INDESIGN_CLI_")}
+    env["PATH"] = f"{py_exe.parent};{env.get('PATH', '')}"
+    env["PYTHONUTF8"] = "1"
+
+    result = subprocess.run(
+        [_pwsh(), "-NoProfile", "-NonInteractive", "-File", str(entry), str(reader)],
+        input="line1\nreturn 'OS管道中文_OK';".encode("utf-8"),
+        capture_output=True,
+        env=env,
+        timeout=30,
+    )
+    stdout = result.stdout.decode("utf-8", errors="replace")
+    stderr = result.stderr.decode("utf-8", errors="replace")
+    assert result.returncode == 0, stderr
+    assert "STDIN=line1" in stdout
+    assert "OS管道中文_OK" in stdout
