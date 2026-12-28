@@ -6,10 +6,14 @@ from pathlib import Path
 from typing import Any
 
 from .runtime_install import ensure_runtime_ready
-from .runtime_manifest import DEFAULT_RUNTIME_SOURCES, compare_versions, parse_version
+from .runtime_manifest import compare_versions, parse_version
 
 
-DEFAULT_SOURCES = DEFAULT_RUNTIME_SOURCES
+# 只有内网 launcher 选择更新源。桌面工具箱直接运行 CLI，随宿主更新。
+DEFAULT_SOURCES = (
+    r"\\daga-nas5\sa-ai-app\tools\indesign-cli\runtime-latest.json",
+    "https://github.com/zhanglongxiao111/indesign-cli/releases/latest/download/runtime-latest.json",
+)
 
 
 def install_root() -> Path:
@@ -36,7 +40,7 @@ def agent_exe_path(root: Path | None = None) -> Path:
 
 
 def ensure_agent_ready(*, command_args: list[str], sources: list[str] | None = None) -> dict[str, Any]:
-    return ensure_runtime_ready(root=install_root(), sources=sources, command_args=command_args)
+    return ensure_runtime_ready(root=install_root(), sources=sources or DEFAULT_SOURCES, command_args=command_args)
 
 
 def _path_entries(current_path: str) -> list[str]:

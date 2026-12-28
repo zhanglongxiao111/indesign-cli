@@ -11,10 +11,6 @@ from urllib.request import urlopen
 from .errors import CliError
 
 
-DEFAULT_RUNTIME_SOURCES = (
-    r"\\daga-nas5\sa-ai-app\tools\indesign-cli\runtime-latest.json",
-    "https://github.com/zhanglongxiao111/indesign-cli/releases/latest/download/runtime-latest.json",
-)
 _SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 _REQUIRED_COMPONENTS = {"indesign_cli", "html_indesign", "node", "winax", "browser"}
 
@@ -136,7 +132,7 @@ def read_runtime_manifest(source: str | Path) -> RuntimeManifest:
 
 def load_first_runtime_manifest(sources: list[str] | tuple[str, ...] | None = None) -> tuple[RuntimeManifest | None, list[dict[str, str]]]:
     warnings: list[dict[str, str]] = []
-    for source in sources or DEFAULT_RUNTIME_SOURCES:
+    for source in sources or ():
         try:
             return read_runtime_manifest(source), warnings
         except CliError as exc:

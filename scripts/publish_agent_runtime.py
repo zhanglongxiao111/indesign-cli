@@ -148,6 +148,10 @@ def shelf_archive_name(version: str) -> str:
     return f"indesign-cli-{version}-win-x64.zip"
 
 
+def shelf_entry(version: str, sha256: str) -> dict[str, str]:
+    return {"version": version, "archive": shelf_archive_name(version), "sha256": sha256}
+
+
 def publish_to_shelf(
     archive_path: Path,
     *,
@@ -177,7 +181,7 @@ def publish_to_shelf(
     shelf = _read_json(manifest_path)
     archive_name = shelf_archive_name(version)
     target = shelf_root / archive_name
-    entry = {"version": version, "archive": archive_name, "sha256": sha256}
+    entry = shelf_entry(version, sha256)
     current = shelf.get(SHELF_TOOL_NAME)
     current_version = str(current.get("version") or "") if isinstance(current, dict) else None
     plan: dict[str, Any] = {
