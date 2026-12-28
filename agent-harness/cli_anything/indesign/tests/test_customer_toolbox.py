@@ -1,3 +1,4 @@
+import hashlib
 import sys
 
 import pytest
@@ -33,6 +34,25 @@ def test_runtime_files_only():
                  "plugins/html-indesign/node_modules/lib/test/index.js",
                  "plugins/html-indesign/node_modules/lib/index.js.map"]:
         assert not customer.runtime_file(name), name
+
+
+def test_boolbase_license_is_pinned_and_verified_before_packaging(tmp_path, monkeypatch):
+    name = "BOOLBASE-LICENSE.txt"
+    digest = customer.NOTICES[name]
+    assert digest == "cdf4d87ae0a6c160227263bf4e39a0a10e30e89ae7256e0f7ac7bde0836552c6"
+    for filename in customer.NOTICES:
+        if filename != name:
+            (tmp_path / filename).write_bytes(b"fixture")
+            monkeypatch.setitem(customer.NOTICES, filename, hashlib.sha256(b"fixture").hexdigest())
+    root = tmp_path / "runtime"
+    root.mkdir()
+    with pytest.raises(FileNotFoundError, match=name):
+        customer.copy_licenses(tmp_path, root)
+    (tmp_path / name).write_bytes(b"not an official ISC notice")
+    another = tmp_path / "another"
+    another.mkdir()
+    with pytest.raises(ValueError, match="BOOLBASE-LICENSE.txt SHA-256 mismatch"):
+        customer.copy_licenses(tmp_path, another)
 
 
 def test_wrong_runtime_cannot_produce_package(tmp_path):

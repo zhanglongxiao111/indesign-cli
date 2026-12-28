@@ -22,6 +22,7 @@ DEPENDENCIES_SHA256 = "2e057b854ff3c4a635eaa0a940ed7aa6e321c35e0099380f8152faf94
 NOTICES = {
     "NODE-LICENSE.txt": "1ae62e2015784ba438db7b04ebd33f3c4ff3efdb824c111c4ececd99945fd52d",
     "CODICONS-LICENSE.txt": "af5e030844efddbc7ab00dcfea8b019703753d4d9f5172d727c533a492aec665",
+    "BOOLBASE-LICENSE.txt": "cdf4d87ae0a6c160227263bf4e39a0a10e30e89ae7256e0f7ac7bde0836552c6",
     "LEAGUE-LICENSE.txt": "44778c339892f79188c60b7471485dd5af92c59351c7f9629a00fc625c6cae5d",
 }
 
@@ -65,6 +66,7 @@ def copy_licenses(licenses: Path, root: Path) -> None:
                     notices / "PyInstaller.txt")
     (notices / "NOTICE.txt").write_text(
         "Node.js 22.15.0 — https://github.com/nodejs/node/tree/v22.15.0\n"
+        "boolbase 1.0.0 — Felix Boehm, ISC, https://github.com/fb55/boolbase, see BOOLBASE-LICENSE.txt.\n"
         "Codicons (Playwright UI) — Microsoft, https://github.com/microsoft/vscode-codicons, "
         "CC BY 4.0, unmodified.\n"
         "League Gothic (reveal.js) — The League Gothic Project Authors, SIL OFL 1.1, unmodified.\n"
